@@ -7,7 +7,7 @@ import type { Tables } from '@/integrations/supabase/types';
 type PersonRow = Tables<'persons'>;
 type VehicleRow = Tables<'vehicles'>;
 
-const statusOptions = [
+const peopleStatusOptions = [
   { value: 'clean', label: 'נקי', color: 'bg-nsoc-green' },
   { value: 'suspect', label: 'חשוד', color: 'bg-nsoc-gold' },
   { value: 'wanted', label: 'מבוקש', color: 'bg-nsoc-red' },
@@ -15,19 +15,40 @@ const statusOptions = [
   { value: 'imprisoned', label: 'כלוא', color: 'bg-purple-600' },
 ] as const;
 
+const vehicleStatusOptions = [
+  { value: 'fine', label: 'מאושר', color: 'bg-nsoc-green' },
+  { value: 'off the road', label: 'ירד מהכביש', color: 'bg-nsoc-gold' },
+  { value: 'stolen', label: 'גנוב', color: 'bg-nsoc-red' },
+] as const;
+
 const carMakes = ['Toyota', 'Hyundai', 'Kia', 'Mazda', 'BMW', 'Mercedes', 'Audi', 'Volkswagen', 'Skoda', 'Nissan', 'Honda', 'Suzuki', 'Mitsubishi', 'Subaru', 'Chevrolet', 'Ford', 'Peugeot', 'Citroen', 'Renault', 'Fiat', 'Seat', 'Opel'];
 const carModels: Record<string, string[]> = {
   'Toyota': ['Corolla', 'Camry', 'Yaris', 'RAV4', 'Land Cruiser', 'Hilux', 'C-HR', 'Auris'],
-  'Hyundai': ['i10', 'i20', 'i30', 'Tucson', 'Santa Fe', 'Kona', 'Ioniq', 'Elantra'],
+  'Hyundai': ['i10', 'i20', 'i25', 'i30', 'Tucson', 'Santa Fe', 'Kona', 'Ioniq', 'Elantra'],
   'Kia': ['Picanto', 'Rio', 'Ceed', 'Sportage', 'Sorento', 'Niro', 'Stonic'],
   'BMW': ['Series 1', 'Series 3', 'Series 5', 'X1', 'X3', 'X5', 'X6'],
-  'Mercedes': ['A-Class', 'C-Class', 'E-Class', 'GLA', 'GLC', 'GLE', 'S-Class'],
+  'Mercedes': ['A-Class', 'C-Class', 'E-Class', 'GLA', 'GLC', 'GLE', 'S-Class', 'GLS', 'GT'],
   'Mazda': ['2', '3', '6', 'CX-3', 'CX-5', 'CX-30', 'MX-5'],
   'Volkswagen': ['Polo', 'Golf', 'Passat', 'Tiguan', 'T-Roc', 'ID.3', 'ID.4'],
+  'Skoda': ['Fabia', 'Octavia', 'Superb', 'Karoq', 'Kodiaq'],
+  'Nissan': ['Micra', 'Note', 'Sentra', 'Altima', 'Qashqai', 'X-Trail', 'Juke'],
+  'Honda': ['Civic', 'Accord', 'Jazz', 'CR-V', 'HR-V'],
+  'Suzuki': ['Swift', 'Baleno', 'Vitara', 'S-Cross'],
+  'Mitsubishi': ['Mirage', 'Lancer', 'Outlander', 'ASX'],
+  'Subaru': ['Impreza', 'Legacy', 'Forester', 'XV'],
+  'Chevrolet': ['Spark', 'Sonic', 'Cruze', 'Malibu', 'Equinox'],
+  'Ford': ['Fiesta', 'Focus', 'Fusion', 'Mustang', 'Escape'],
+  'Peugeot': ['208', '308', '508', '2008', '3008'],
+  'Citroen': ['C1', 'C3', 'C4', 'C5 Aircross'],
+  'Renault': ['Clio', 'Megane', 'Talisman', 'Captur', 'Kadjar'], 
+  'Fiat': ['Panda', '500', 'Tipo', 'Punto'],
+  'Seat': ['Ibiza', 'Leon', 'Ateca', 'Tarraco'],
+  'Opel': ['Corsa', 'Astra', 'Insignia', 'Crossland', 'Grandland'],
 };
-const carColors = ['לבן', 'שחור', 'כסף', 'אפור', 'אדום', 'כחול', 'ירוק', 'צהוב', 'חום', 'בז\'', 'כתום', 'זהב'];
+const carColors = ['לבן', 'שחור', 'כסף', 'אפור', 'אדום', 'כחול', 'ירוק','סגול', 'צהוב', 'חום', 'בז\'', 'כתום', 'זהב'];
 
-const getStatusInfo = (status: string) => statusOptions.find(s => s.value === status) || statusOptions[0];
+const getPeopleStatusInfo = (status: string) => peopleStatusOptions.find(s => s.value === status) || peopleStatusOptions[0];
+const getVehicleStatusInfo = (status: string) => vehicleStatusOptions.find(s => s.value === status) || vehicleStatusOptions[0];
 
 interface IntelligenceModuleProps {
   operatorName?: string;
@@ -47,7 +68,7 @@ const IntelligenceModule = ({ operatorName = 'operator' }: IntelligenceModulePro
   // Person form
   const [personForm, setPersonForm] = useState({ name: '', id_number: '', phone: '', nationality: '', status: 'clean' as string, prison_name: '' });
   // Vehicle form
-  const [vehicleForm, setVehicleForm] = useState({ make: '', model: '', sub_model: '', color: '', plate: '', engine_number: '', owner_person_id: '' });
+  const [vehicleForm, setVehicleForm] = useState({ make: '', model: '', sub_model: '', color: '', plate: '', engine_number: '', status: 'fine' as string, owner_person_id: '' });
   const [ownerSearch, setOwnerSearch] = useState('');
 
   const fetchData = useCallback(async () => {
@@ -102,7 +123,7 @@ const IntelligenceModule = ({ operatorName = 'operator' }: IntelligenceModulePro
     if (!error) {
       await logAction(operatorName, 'הוספת רכב', `לוחית: ${vehicleForm.plate}, ${vehicleForm.make} ${vehicleForm.model}`, 'vehicle');
       setShowAddModal(null);
-      setVehicleForm({ make: '', model: '', sub_model: '', color: '', plate: '', engine_number: '', owner_person_id: '' });
+      setVehicleForm({ make: '', model: '', sub_model: '', color: '', plate: '', engine_number: '', status: 'fine', owner_person_id: '' });
       setOwnerSearch('');
       fetchData();
     }
@@ -192,7 +213,7 @@ const IntelligenceModule = ({ operatorName = 'operator' }: IntelligenceModulePro
         {/* List */}
         <div className="w-1/2 overflow-y-auto nsoc-scrollbar border-l border-border p-3 space-y-2" dir="rtl">
           {tab === 'persons' ? filteredPersons.map(p => {
-            const si = getStatusInfo(p.status);
+            const si = getPeopleStatusInfo(p.status);
             return (
               <button key={p.id} onClick={() => { setSelectedPerson(p); setSelectedVehicle(null); setEditMode(false); }}
                 className={`w-full text-right nsoc-panel p-3 transition-all hover:border-primary/30 ${selectedPerson?.id === p.id ? 'border-primary/50' : ''}`}>
@@ -231,8 +252,8 @@ const IntelligenceModule = ({ operatorName = 'operator' }: IntelligenceModulePro
                     ) : (
                       <h3 className="text-lg font-bold">{selectedPerson.name}</h3>
                     )}
-                    <span className={`text-xs px-2 py-0.5 rounded text-background font-bold ${getStatusInfo(selectedPerson.status).color}`}>
-                      {getStatusInfo(selectedPerson.status).label}
+                    <span className={`text-xs px-2 py-0.5 rounded text-background font-bold ${getPeopleStatusInfo(selectedPerson.status).color}`}>
+                      {getPeopleStatusInfo(selectedPerson.status).label}
                     </span>
                   </div>
                 </div>

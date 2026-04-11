@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ParticleGrid from '@/components/nsoc/ParticleGrid';
 import NSOCEmblem from '@/components/nsoc/NSOCEmblem';
+import { loginOperator } from '@/lib/auth';
+
 
 interface LoginProps {
   onLogin: (username: string) => void;
@@ -13,18 +15,27 @@ const Login = ({ onLogin }: LoginProps) => {
   const [authenticating, setAuthenticating] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!username || !password) {
-      setError('נא להזין שם משתמש וסיסמה');
-      return;
-    }
-    setAuthenticating(true);
-    setError('');
-    setTimeout(() => {
-      onLogin(username);
-    }, 2000);
-  };
+  const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  if (!username || !password) {
+    setError('נא להזין שם משתמש וסיסמה');
+    return;
+  }
+  setAuthenticating(true);
+  setError('');
+
+  const result = await loginOperator(username, password);
+  
+  if (!result.success) {
+    setAuthenticating(false);
+    setError(result.error || 'שגיאה בהתחברות');
+    return;
+  }
+
+  setTimeout(() => {
+    onLogin(username);
+  }, 2000);
+};
 
   return (
     <div className="fixed inset-0 bg-background flex items-center justify-center overflow-hidden">

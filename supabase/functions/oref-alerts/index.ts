@@ -1,33 +1,50 @@
+//npm run dev - to start
+
+// @ts-ignore
+/// <reference types="https://esm.sh/@supabase/functions-js/src/edge-runtime.d.ts" />
+
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const res = await fetch('https://www.oref.org.il/WarningMessages/alert/alerts.json', {
+    const res = await fetch("https://api.tzevaadom.co.il/notifications", {
       headers: {
-        'Referer': 'https://www.oref.org.il/',
-        'X-Requested-With': 'XMLHttpRequest',
-        'User-Agent': 'Mozilla/5.0',
+        "User-Agent": "Mozilla/5.0",
+        "Accept": "application/json",
       },
     });
 
-    const text = await res.text();
-    
-    return new Response(text || '{}', {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 200,
+    if (!res.ok) {
+      return new Response(
+        JSON.stringify({ error: "External API error", status: res.status }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    const data = await res.json();
+
+    return new Response(JSON.stringify(data), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-  } catch (error) {
-    console.error('Error fetching alerts:', error);
-    return new Response(JSON.stringify({ error: 'Failed to fetch alerts' }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 500,
-    });
+
+  } catch (err) {
+    return new Response(
+      JSON.stringify({ error: "Server error" }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }
+    );
   }
 });
