@@ -1,0 +1,148 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+
+@layer base {
+  :root {
+    --background: 220 40% 3%;
+    --foreground: 197 100% 80%;
+    --card: 220 30% 6%;
+    --card-foreground: 197 100% 80%;
+    --popover: 220 30% 8%;
+    --popover-foreground: 197 100% 80%;
+    --primary: 193 100% 50%;
+    --primary-foreground: 220 40% 3%;
+    --secondary: 220 20% 12%;
+    --secondary-foreground: 197 80% 70%;
+    --muted: 220 20% 10%;
+    --muted-foreground: 210 15% 45%;
+    --accent: 193 100% 50%;
+    --accent-foreground: 220 40% 3%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 210 30% 15%;
+    --input: 210 30% 15%;
+    --ring: 193 100% 50%;
+    --radius: 0.5rem;
+
+    --nsoc-bg: 220 40% 3%;
+    --nsoc-blue: 193 100% 50%;
+    --nsoc-red: 0 72% 51%;
+    --nsoc-gold: 48 100% 50%;
+    --nsoc-green: 145 63% 42%;
+    --nsoc-panel: 220 30% 6%;
+    --nsoc-border: 210 30% 15%;
+    --nsoc-glow: 0 0 20px hsl(193 100% 50% / 0.3);
+
+    --sidebar-background: 220 30% 4%;
+    --sidebar-foreground: 197 100% 80%;
+    --sidebar-primary: 193 100% 50%;
+    --sidebar-primary-foreground: 220 40% 3%;
+    --sidebar-accent: 220 20% 10%;
+    --sidebar-accent-foreground: 197 100% 80%;
+    --sidebar-border: 210 30% 12%;
+    --sidebar-ring: 193 100% 50%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+}
+
+@layer components {
+  .nsoc-panel {
+    @apply bg-card border border-border rounded-lg;
+    box-shadow: 0 0 15px hsl(193 100% 50% / 0.05);
+  }
+  .nsoc-glow-input {
+    @apply bg-muted border border-border rounded px-4 py-3 text-foreground transition-all duration-300 outline-none;
+  }
+  .nsoc-glow-input:focus {
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 15px hsl(193 100% 50% / 0.3), inset 0 0 5px hsl(193 100% 50% / 0.1);
+  }
+  .nsoc-btn-primary {
+    @apply bg-primary text-primary-foreground font-bold px-6 py-3 rounded transition-all duration-300 relative overflow-hidden;
+  }
+  .nsoc-btn-primary:hover {
+    box-shadow: 0 0 25px hsl(193 100% 50% / 0.5);
+    transform: scale(1.02);
+  }
+  .nsoc-alert-card {
+    @apply border rounded-lg p-4 transition-all duration-300;
+    border-color: hsl(var(--nsoc-red) / 0.5);
+    background: linear-gradient(135deg, hsl(0 72% 51% / 0.1), hsl(220 30% 6%));
+    box-shadow: 0 0 15px hsl(0 72% 51% / 0.2);
+  }
+  .nsoc-scrollbar::-webkit-scrollbar {
+    width: 6px;
+  }
+  .nsoc-scrollbar::-webkit-scrollbar-track {
+    background: hsl(var(--nsoc-bg));
+  }
+  .nsoc-scrollbar::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 3px;
+  }
+  .pulse-ring {
+    animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  .blink {
+    animation: blink 1s ease-in-out infinite;
+  }
+  .scanline-hover {
+    position: relative;
+    overflow: hidden;
+  }
+  .scanline-hover::after {
+    content: '';
+    position: absolute;
+    top: -100%;
+    left: 0;
+    right: 0;
+    height: 100%;
+    background: linear-gradient(transparent 0%, hsl(193 100% 50% / 0.1) 50%, transparent 100%);
+    transition: top 0.5s;
+  }
+  .scanline-hover:hover::after {
+    top: 100%;
+  }
+  .typewriter {
+    overflow: hidden;
+    border-right: 2px solid hsl(var(--primary));
+    animation: typewriter-cursor 0.7s step-end infinite;
+  }
+}
+
+@keyframes pulse-ring {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.5); }
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes typewriter-cursor {
+  from, to { border-color: hsl(var(--primary)); }
+  50% { border-color: transparent; }
+}
+@keyframes radar-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes grid-pulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 0.6; }
+}
+
+.leaflet-container {
+  background: hsl(220, 40%, 3%) !important;
+}
