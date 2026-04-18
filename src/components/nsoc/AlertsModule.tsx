@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
-import { AlertTriangle, Wind, Thermometer, Clock, Filter } from 'lucide-react';
+import { AlertTriangle, Wind, Thermometer, Clock, Filter, X, Droplets, Eye, Gauge } from 'lucide-react';
 import { israelCities } from '@/lib/mock-data';
 import { supabase } from '@/integrations/supabase/client';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+
 
 interface Alert {
   id: string;
@@ -19,6 +20,63 @@ interface WeatherData {
   weathercode: number;
 }
 
+const [selectedCityWeather, setSelectedCityWeather] = useState<CityWeather | null>(null);
+const [loadingWeather, setLoadingWeather] = useState(false);
+
+interface CityWeather {
+  city: string;
+  coords: [number, number];
+  temperature: number;
+  windspeed: number;
+  winddirection: number;
+  humidity: number;
+  precipitation: number;
+  weathercode: number;
+  status: 'good' | 'warning' | 'severe';
+}
+
+const getWeatherStatus = (temp: number, wind: number, precipitation: number): 'good' | 'warning' | 'severe' => {
+  // Severe: temp > 38 או < 2, רוח > 60, גשם כבד > 10
+  if (temp > 38 || temp < 2 || wind > 60 || precipitation > 10) return 'severe';
+  // Warning: temp > 33 או < 8, רוח > 35, גשם > 3
+  if (temp > 33 || temp < 8 || wind > 35 || precipitation > 3) return 'warning';
+  return 'good';
+};
+
+const getStatusColor = (status: 'good' | 'warning' | 'severe') => {
+  if (status === 'severe') return '#ff4444';
+  if (status === 'warning') return '#ffa500';
+  return '#22c55e';
+};
+
+const fetchCityWeather = async (city: { name: string; coords: [number, number] }) => {
+  setLoadingWeather(true);
+  try {
+    const [lat, lon] = city.coords;
+    const res = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,weather_code`
+    );
+    const data = await res.json();
+    const c = data.current;
+    const status = getWeatherStatus(c.temperature_2m, c.wind_speed_10m, c.precipitation);
+    setSelectedCityWeather({
+      city: city.name,
+      coords: city.coords,
+      temperature: c.temperature_2m,
+      windspeed: c.wind_speed_10m,
+      winddirection: c.wind_direction_10m,
+      humidity: c.relative_humidity_2m,
+      precipitation: c.precipitation,
+      weathercode: c.weather_code,
+      status,
+    });
+  } catch (e) {
+    console.error('City weather error:', e);
+  } finally {
+    setLoadingWeather(false);
+  }
+};
+
 const AlertsModule = () => {
   const [alertHistory, setAlertHistory] = useState<Alert[]>([]);
   const [weather, setWeather] = useState<WeatherData | null>(null);
@@ -29,25 +87,69 @@ const AlertsModule = () => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const lastAlertHash = useRef<string>('');
 
-  // Initialize map (no city dots — only alert cities shown in red)
-  useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) return;
+// Invisible click zones for every city + red markers ONLY for active alerts
+useEffect(() => {
+  const map = mapRef.current;
+  if (!map) return;
 
-    const map = L.map(mapContainerRef.current, {
-      center: [31.5, 35.0],
-      zoom: 7.5,
-      zoomControl: false,
-      attributionControl: false,
-    });
+  const alertCities = new Set(alertHistory.flatMap(a => a.data));
+  const layers: L.Layer[] = [];
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(map);
-    mapRef.current = map;
+  israelCities.forEach(city => {
+    // Invisible click target on every city
+    const clickZone = L.circleMarker(city.coords, {
+      radius: 14,
+      color: 'transparent',
+      fillColor: '#ffffff',
+      fillOpacity: 0,
+      weight: 0,
+    }).addTo(map);
+    clickZone.on('click', () => fetchCityWeather(city));
+    clickZone.on('mouseover', () => clickZone.setStyle({ fillOpacity: 0.1 }));
+    clickZone.on('mouseout', () => clickZone.setStyle({ fillOpacity: 0 }));
+    layers.push(clickZone);
 
-    return () => {
-      map.remove();
-      mapRef.current = null;
-    };
-  }, []);
+    // Red pulse marker only for active alert cities
+    if (alertCities.has(city.name)) {
+      const alertMarker = L.circleMarker(city.coords, {
+        radius: 10,
+        color: '#ff4444',
+        fillColor: '#ff4444',
+        fillOpacity: 0.7,
+        weight: 2,
+      }).addTo(map);
+      alertMarker.bindTooltip(
+        `<span dir="rtl">${city.name}</span> 🔴`,
+        { permanent: true, direction: 'top', className: 'nsoc-leaflet-tooltip' }
+      );
+      layers.push(alertMarker);
+    }
+  });
+
+  // Selected city weather marker (green/orange/red based on weather)
+  if (selectedCityWeather) {
+    const color = getStatusColor(selectedCityWeather.status);
+    const weatherMarker = L.circleMarker(selectedCityWeather.coords, {
+      radius: 12,
+      color,
+      fillColor: color,
+      fillOpacity: 0.8,
+      weight: 2,
+    }).addTo(map);
+    weatherMarker.bindTooltip(
+      `<span dir="rtl">${selectedCityWeather.city}</span>`,
+      { permanent: true, direction: 'top', className: 'nsoc-leaflet-tooltip' }
+    );
+    layers.push(weatherMarker);
+  }
+
+  return () => {
+    layers.forEach(l => l.remove());
+  };
+}, [alertHistory, selectedCityWeather]);
+
+}, [alertHistory];
+
 
   // Update map markers — only alert cities in red
   useEffect(() => {
@@ -126,19 +228,67 @@ const AlertsModule = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Demo alerts on first load
-  useEffect(() => {
-    if (alertHistory.length === 0) {
-      const demoAlerts: Alert[] = [
-        { id: 'demo-1', data: ['שדרות', 'אשקלון'], title: 'צבע אדום', timestamp: new Date(Date.now() - 120000) },
-        { id: 'demo-2', data: ['קריית שמונה'], title: 'חדירת כלי טיס עוין', timestamp: new Date(Date.now() - 300000) },
-        { id: 'demo-3', data: ['באר שבע'], title: 'צבע אדום', timestamp: new Date(Date.now() - 600000) },
-        { id: 'demo-4', data: ['חיפה', 'עכו'], title: 'צבע אדום', timestamp: new Date(Date.now() - 900000) },
-        { id: 'demo-5', data: ['תל אביב', 'ראשון לציון', 'חולון'], title: 'צבע אדום', timestamp: new Date(Date.now() - 1500000) },
-      ];
-      setAlertHistory(demoAlerts);
-    }
-  }, []);
+  {selectedCityWeather && (
+  <div className="absolute top-4 left-4 nsoc-panel p-4 z-[1000] w-72" dir="rtl">
+    <div className="flex items-center justify-between mb-3">
+      <h3 className="text-sm font-bold text-foreground">{selectedCityWeather.city}</h3>
+      <button onClick={() => setSelectedCityWeather(null)} className="text-muted-foreground hover:text-foreground">
+        <X className="w-4 h-4" />
+      </button>
+    </div>
+    <div className={`text-xs font-bold mb-3 px-2 py-1 rounded inline-block ${
+      selectedCityWeather.status === 'severe' ? 'bg-nsoc-red/20 text-nsoc-red' :
+      selectedCityWeather.status === 'warning' ? 'bg-nsoc-gold/20 text-nsoc-gold' :
+      'bg-green-500/20 text-green-500'
+    }`}>
+      {selectedCityWeather.status === 'severe' ? '⚠ מזג אוויר קיצוני מאוד' :
+       selectedCityWeather.status === 'warning' ? '⚠ מזג אוויר קצת קיצוני' :
+       '✓ הכל תקין'}
+    </div>
+    <div className="space-y-2 text-xs">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2"><Thermometer className="w-3 h-3 text-nsoc-gold" /><span>טמפרטורה</span></div>
+        <span className="font-bold">{selectedCityWeather.temperature}°C</span>
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2"><Wind className="w-3 h-3 text-primary" /><span>רוח</span></div>
+        <span className="font-bold">{selectedCityWeather.windspeed} km/h</span>
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2"><Droplets className="w-3 h-3 text-primary" /><span>לחות</span></div>
+        <span className="font-bold">{selectedCityWeather.humidity}%</span>
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2"><Gauge className="w-3 h-3 text-primary" /><span>משקעים</span></div>
+        <span className="font-bold">{selectedCityWeather.precipitation} mm</span>
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2"><Eye className="w-3 h-3 text-primary" /><span>כיוון רוח</span></div>
+        <span className="font-bold">{selectedCityWeather.winddirection}°</span>
+      </div>
+    </div>
+  </div>
+)}
+{loadingWeather && (
+  <div className="absolute top-4 left-4 nsoc-panel p-3 z-[1000] text-xs" dir="rtl">
+    טוען נתוני מזג אוויר...
+  </div>
+)}
+
+
+  // // Demo alerts on first load
+  // useEffect(() => {
+  //   if (alertHistory.length === 0) {
+  //     const demoAlerts: Alert[] = [
+  //       { id: 'demo-1', data: ['שדרות', 'אשקלון'], title: 'צבע אדום', timestamp: new Date(Date.now() - 120000) },
+  //       { id: 'demo-2', data: ['קריית שמונה'], title: 'חדירת כלי טיס עוין', timestamp: new Date(Date.now() - 300000) },
+  //       { id: 'demo-3', data: ['באר שבע'], title: 'צבע אדום', timestamp: new Date(Date.now() - 600000) },
+  //       { id: 'demo-4', data: ['חיפה', 'עכו'], title: 'צבע אדום', timestamp: new Date(Date.now() - 900000) },
+  //       { id: 'demo-5', data: ['תל אביב', 'ראשון לציון', 'חולון'], title: 'צבע אדום', timestamp: new Date(Date.now() - 1500000) },
+  //     ];
+  //     setAlertHistory(demoAlerts);
+  //   }
+  // }, []);
 
   return (
     <div className="flex flex-col h-full">
