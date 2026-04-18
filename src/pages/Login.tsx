@@ -128,7 +128,7 @@ const Login = ({ onLogin }: LoginProps) => {
         </form>
 
         <p className="text-muted-foreground text-xs text-center mt-8 tracking-wider">
-          CLASSIFICATION: TOP SECRET // IS // LIRON
+          CLASSIFICATION: TOP SECRET // ISRAEL // LIRON
         </p>
       </motion.div>
     </div>
